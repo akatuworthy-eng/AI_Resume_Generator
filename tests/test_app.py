@@ -83,3 +83,22 @@ def test_generate_reports_rules_when_ai_falls_back(monkeypatch):
 
     assert resp.status_code == 200
     assert resp.json()["source"] == "rules"
+
+
+
+def test_generate_falls_back_when_ai_returns_blank(monkeypatch):
+    """An empty AI completion must not be reported as a successful AI result."""
+    import main
+
+    monkeypatch.setenv("OPENAI_API_KEY", "configured-for-test")
+    monkeypatch.setattr(main, "llm_improve", lambda text, job_title=None: "  \n ")
+
+    resp = client.post(
+        "/generate",
+        data={"resume_text": "Experience\nBuilt APIs.", "job_title": ""},
+    )
+
+    assert resp.status_code == 200
+    body = resp.json()
+    assert body["source"] == "rules"
+    assert "Built APIs." in body["improved_resume"]

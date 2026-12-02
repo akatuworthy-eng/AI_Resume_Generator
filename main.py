@@ -251,6 +251,10 @@ async def generate(
     # Track the actual processing path; a configured key does not guarantee
     # that the external AI request succeeded.
     improved = llm_improve(cleaned_resume, job)
+    if improved is not None:
+        improved = improved.strip()
+        if not improved:
+            improved = None
     source = "ai" if improved is not None else "rules"
 
     if improved is None:

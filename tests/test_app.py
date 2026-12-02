@@ -61,3 +61,25 @@ def test_section_header_normalization():
     improved = resp.json()["improved_resume"]
     assert "Experience" in improved
     assert "Education" in improved
+
+
+def test_generate_rejects_blank_resume():
+    """Whitespace-only resume input is rejected instead of returning an empty result."""
+    resp = client.post("/generate", data={"resume_text": "   \n  ", "job_title": ""})
+    assert resp.status_code == 422
+
+
+def test_generate_reports_rules_when_ai_falls_back(monkeypatch):
+    """A configured API key must not make a rules-based result look AI-generated."""
+    import main
+
+    monkeypatch.setenv("OPENAI_API_KEY", "configured-for-test")
+    monkeypatch.setattr(main, "llm_improve", lambda text, job_title=None: None)
+
+    resp = client.post(
+        "/generate",
+        data={"resume_text": "Experience\nBuilt APIs.", "job_title": ""},
+    )
+
+    assert resp.status_code == 200
+    assert resp.json()["source"] == "rules"

@@ -11,7 +11,7 @@ import os
 import re
 from typing import Optional
 
-from fastapi import FastAPI, Form
+from fastapi import FastAPI, Form, HTTPException
 from fastapi.responses import HTMLResponse, JSONResponse
 
 app = FastAPI(title="AI Resume Generator", version="0.1.0")
@@ -242,14 +242,18 @@ async def generate(
     job_title: str = Form(""),
 ):
     """Improve resume text. Tries OpenAI first (if key set), falls back to rules."""
+    cleaned_resume = resume_text.strip()
+    if not cleaned_resume:
+        raise HTTPException(status_code=422, detail="resume_text must not be empty")
+
     job = job_title.strip() or None
 
-    # Attempt LLM improvement
-    improved = llm_improve(resume_text, job)
+    # Track the actual processing path; a configured key does not guarantee
+    # that the external AI request succeeded.
+    improved = llm_improve(cleaned_resume, job)
+    source = "ai" if improved is not None else "rules"
 
-    # Fallback to deterministic rules
     if improved is None:
-        improved = deterministic_improve(resume_text, job)
+        improved = deterministic_improve(cleaned_resume, job)
 
-    source = "ai" if improved and os.environ.get("OPENAI_API_KEY") else "rules"
     return JSONResponse({"improved_resume": improved, "source": source})
